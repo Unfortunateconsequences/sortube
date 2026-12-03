@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sortube</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <p class="mark">Sortube</p>
+  </header>
+
+  <label class="switch">
+    <input id="enabled" type="checkbox" checked>
+    <span>Фильтр включён</span>
+  </label>
+
+  <div class="presets" role="group" aria-label="Готовые пороги">
+    <button type="button" data-min="20">20 мин</button>
+    <button type="button" data-min="40">40 мин</button>
+    <button type="button" data-min="60" aria-pressed="true">1 час</button>
+  </div>
+
+  <div class="bound" id="min-bound">
+    <div class="bound-head">
+      <label class="bound-check" for="min-enabled">
+        <input id="min-enabled" type="checkbox" checked>
+        <span>От</span>
+      </label>
+      <span id="min-label" class="bound-value">1 ч</span>
+    </div>
+    <input id="min-minutes" type="range" min="5" max="600" step="5" value="60" aria-label="Минимальная длительность">
+  </div>
+
+  <div class="bound is-off" id="max-bound">
+    <div class="bound-head">
+      <label class="bound-check" for="max-enabled">
+        <input id="max-enabled" type="checkbox">
+        <span>До</span>
+      </label>
+      <span id="max-label" class="bound-value">3 ч</span>
+    </div>
+    <input id="max-minutes" type="range" min="5" max="600" step="5" value="180" aria-label="Максимальная длительность" disabled>
+  </div>
+
+  <script src="duration.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

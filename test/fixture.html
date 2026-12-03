@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Sortube fixture</title>
+</head>
+<body>
+  <div id="grid"></div>
+  <pre id="out"></pre>
+  <script src="../duration.js"></script>
+  <script>
+    var grid = document.getElementById("grid");
+
+    function card(id, html) {
+      var el = document.createElement("ytd-rich-item-renderer");
+      el.id = id;
+      el.innerHTML = html;
+      grid.appendChild(el);
+      return el;
+    }
+
+    card("long", '<a href="/watch?v=longvideo01"><ytd-thumbnail-overlay-time-status-renderer overlay-style="DEFAULT"><span>1:05:10</span></ytd-thumbnail-overlay-time-status-renderer></a>');
+    card("oneMinute", '<a href="/watch?v=oneminute01"><span class="yt-badge-shape__text">1:05</span></a>');
+    card("twenty", '<a href="/watch?v=twentysecs1"><span>0:20</span></a>');
+    card("exactHour", '<a href="/watch?v=exacthour01"><span class="yt-badge-shape__text">1:00:00</span></a>');
+    card("live", '<a href="/watch?v=livevideo01"><ytd-thumbnail-overlay-time-status-renderer overlay-style="LIVE"><span>1:20:00</span></ytd-thumbnail-overlay-time-status-renderer></a>');
+    card("shorts", '<a href="/shorts/abcdefghijk"><span>0:20</span></a>');
+    card("titleTrap", '<a href="/watch?v=titletrap01"><span class="title">Best 1:05:00 moments</span><span class="yt-badge-shape__text">0:30</span></a>');
+    card("spoken", '<a href="/watch?v=spokenvid01" aria-label="Длинный ролик, 1 час 2 минуты"></a>');
+    card("overLong", '<a href="/watch?v=overlong001"><span class="yt-badge-shape__text">2:10:00</span></a>');
+    card("inside", '<a href="/watch?v=insidevid01"><span class="yt-badge-shape__text">1:20:00</span></a>');
+
+    var shadowCard = card("shadow", '<a href="/watch?v=shadowvid01"></a>');
+    var badgeHost = document.createElement("div");
+    badgeHost.className = "yt-badge-shape";
+    shadowCard.querySelector("a").appendChild(badgeHost);
+    var shadow = badgeHost.attachShadow({ mode: "open" });
+    var badge = document.createElement("div");
+    badge.className = "yt-badge-shape__text";
+    badge.textContent = "1:10:00";
+    shadow.appendChild(badge);
+
+    var expected = {
+      long: "keep",
+      oneMinute: "hide",
+      twenty: "hide",
+      exactHour: "keep",
+      live: "hide",
+      shorts: "hide",
+      titleTrap: "hide",
+      spoken: "keep",
+      shadow: "keep"
+    };
+
+    var lines = [];
+    var failed = 0;
+    Object.keys(expected).forEach(function (id) {
+      var result = SortubeDuration.classifyCard(document.getElementById(id), 3600);
+      var ok = result.action === expected[id];
+      if (!ok) failed += 1;
+      lines.push((ok ? "ok" : "FAIL") + " " + id + " -> " + result.action + "/" + result.reason + " seconds=" + result.info.seconds + " id=" + result.info.videoId);
+    });
+    var ranged = [
+      ["overLong", null, 5400, "hide", "long"],
+      ["inside", 3600, 7200, "keep", "duration"],
+      ["long", null, 3600, "hide", "long"],
+      ["oneMinute", null, 3600, "keep", "duration"],
+      ["exactHour", 3600, 3600, "keep", "duration"],
+      ["twenty", 1200, 3600, "hide", "short"]
+    ];
+    ranged.forEach(function (row) {
+      var result = SortubeDuration.classifyCard(document.getElementById(row[0]), row[1], row[2]);
+      var ok = result.action === row[3] && result.reason === row[4];
+      if (!ok) failed += 1;
+      lines.push((ok ? "ok" : "FAIL") + " range " + row[0] + " -> " + result.action + "/" + result.reason);
+    });
+    lines.push(failed ? "FAILED " + failed : "FIXTURE OK");
+    document.getElementById("out").textContent = lines.join("\n");
+  </script>
+</body>
+</html>
