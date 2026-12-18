@@ -84,7 +84,7 @@ body.is-preload *::after {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 
 .brand {
@@ -184,6 +184,163 @@ body.is-preload *::after {
 .toggle input:focus-visible + .toggle-track {
   outline: 2px solid var(--accent-glow);
   outline-offset: 2px;
+}
+
+/* Status indicator slot */
+.status-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.97);
+  margin-bottom: 8px;
+  pointer-events: none;
+  transition:
+    grid-template-rows 220ms var(--spring-crit),
+    opacity 190ms var(--spring-crit),
+    transform 220ms var(--spring-crit),
+    margin-bottom 220ms var(--spring-crit);
+}
+
+.status-slot[data-state="loading"],
+.status-slot[data-state="done"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  margin-bottom: 16px;
+}
+
+.status-slot__inner {
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  padding: 2px 0;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 5px 12px 5px 9px;
+  border-radius: 999px;
+  background: var(--pill);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.005em;
+}
+
+.status-icon {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.status-spinner,
+.status-check {
+  position: absolute;
+  inset: 0;
+  width: 16px;
+  height: 16px;
+  will-change: transform, opacity, filter;
+}
+
+.status-spinner {
+  opacity: 0;
+  transform: scale(0.6);
+  filter: blur(1.5px);
+  transition:
+    opacity 200ms var(--spring-crit),
+    transform 220ms var(--spring-crit),
+    filter 200ms var(--spring-crit);
+}
+
+.status-spinner__track {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.status-spinner__arc {
+  stroke: var(--accent);
+  transform-origin: 8px 8px;
+  animation: sortube-spin 760ms linear infinite;
+}
+
+.status-slot[data-state="idle"] .status-spinner__arc {
+  animation-play-state: paused;
+}
+
+.status-check {
+  opacity: 0;
+  transform: scale(0.65);
+  filter: blur(1.5px);
+  transition:
+    opacity 210ms var(--spring-crit),
+    transform 250ms var(--spring-tactile),
+    filter 200ms var(--spring-crit);
+}
+
+.status-check__ring {
+  stroke: rgba(74, 222, 128, 0.34);
+  fill: rgba(74, 222, 128, 0.12);
+}
+
+.status-check__path {
+  stroke: #4ade80;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 140ms var(--spring-crit);
+}
+
+.status-slot[data-state="loading"] .status-spinner {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.status-slot[data-state="done"] .status-spinner {
+  opacity: 0;
+  transform: scale(0.55);
+  filter: blur(1.5px);
+}
+
+.status-slot[data-state="done"] .status-check {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.status-slot[data-state="done"] .status-check__path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 260ms var(--spring-crit) 40ms;
+}
+
+.status-text {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  min-height: 15px;
+  white-space: nowrap;
+}
+
+.status-text__glyph {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+.status-text__glyph--exit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+@keyframes sortube-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Controls container */

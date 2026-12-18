@@ -157,7 +157,7 @@ test("all extension JS files parse cleanly without syntax errors", () => {
   });
 });
 
-function runPopupSandbox(navigatorMock) {
+function runPopupSandbox(navigatorMock, options = {}) {
   function makeElement(id, extra = {}) {
     const listeners = {};
     const classSet = new Set();
@@ -220,6 +220,9 @@ function runPopupSandbox(navigatorMock) {
 
   const elements = {
     controls: makeElement("controls"),
+    "status-slot": makeElement("status-slot", { dataset: { state: "idle" } }),
+    "status-pill": makeElement("status-pill"),
+    "status-text": makeElement("status-text"),
     enabled: makeElement("enabled", { checked: true }),
     "min-minutes": makeElement("min-minutes", { value: "12", dataset: { i18nAttr: "aria-label:minDurationAria" } }),
     "max-minutes": makeElement("max-minutes", { value: "24", dataset: { i18nAttr: "aria-label:maxDurationAria" } }),
@@ -257,15 +260,42 @@ function runPopupSandbox(navigatorMock) {
     createElement() { return makeElement("span"); }
   };
 
+  const storageData = options.initialStorage ? { ...options.initialStorage } : null;
+  const storageListeners = [];
+  const chromeMock = storageData ? {
+    storage: {
+      local: {
+        get(defaults, cb) {
+          const result = {};
+          Object.keys(defaults).forEach((k) => {
+            result[k] = Object.prototype.hasOwnProperty.call(storageData, k) ? storageData[k] : defaults[k];
+          });
+          cb(result);
+        },
+        set(items) {
+          Object.assign(storageData, items);
+        }
+      },
+      onChanged: {
+        addListener(fn) { storageListeners.push(fn); }
+      }
+    }
+  } : undefined;
+
   const sandbox = {
     navigator: navigatorMock,
     document: documentEl,
     window: {
       addEventListener(type, fn) {
         windowListeners[type] = fn;
-      }
+      },
+      matchMedia: options.reducedMotion ? () => ({ matches: true }) : undefined
     },
-    chrome: undefined
+    setTimeout,
+    clearTimeout,
+    setInterval: options.useIntervals ? setInterval : undefined,
+    clearInterval: options.useIntervals ? clearInterval : undefined,
+    chrome: chromeMock
   };
   sandbox.globalThis = sandbox;
 
@@ -274,7 +304,11 @@ function runPopupSandbox(navigatorMock) {
   const popupCode = fs.readFileSync(path.join(__dirname, "..", "popup.js"), "utf8");
   vm.runInNewContext(popupCode, sandbox, { filename: "popup.js" });
 
-  return { elements, presetButtons, documentEl, windowListeners, sandbox };
+  function emitStorageChange(changes) {
+    storageListeners.forEach((fn) => fn(changes, "local"));
+  }
+
+  return { elements, presetButtons, documentEl, windowListeners, sandbox, storageData, emitStorageChange };
 }
 
 test("popup.js initializes with Russian system locale, handles dual-range interactions and spring physics", () => {
@@ -364,13 +398,83 @@ test("popup.js auto-detects non-Russian system locales (German and Japanese)", (
   assert.equal(jaRun.elements["range-summary"].textContent, "20分以下");
 });
 
-test("content.js builds localized status chip labels for system locale", () => {
-  const chipEl = {
-    id: "sortube-status",
-    textContent: "",
-    setAttribute() {},
-    remove() {}
-  };
+test("popup.js renders localized status indicator, tracks feedStatus changes and manages heartbeat", () => {
+  const { elements, windowListeners, storageData, emitStorageChange } = runPopupSandbox(
+    { languages: ["ru-RU"], language: "ru-RU" },
+    {
+      reducedMotion: true,
+      initialStorage: {
+        enabled: true,
+        feedStatus: { state: "loading", updatedAt: Date.now() }
+      }
+    }
+  );
+
+  assert.ok(storageData.popupActiveUntil > Date.now());
+  assert.equal(elements["status-slot"].dataset.state, "loading");
+  assert.equal(elements["status-text"].textContent, "Подбираем видео");
+
+  emitStorageChange({
+    feedStatus: { newValue: { state: "done", updatedAt: Date.now() } }
+  });
+  assert.equal(elements["status-slot"].dataset.state, "done");
+  assert.equal(elements["status-text"].textContent, "Подбор завершён");
+
+  // Pausing filter collapses status indicator
+  elements.enabled.checked = false;
+  elements.enabled.dispatch("change");
+  assert.equal(elements["status-slot"].dataset.state, "idle");
+
+  // Closing popup clears heartbeat immediately
+  windowListeners.pagehide();
+  assert.equal(storageData.popupActiveUntil, 0);
+});
+
+test("content.js removes central overlay, publishes feedStatus and shows corner toast only when popup is closed", () => {
+  const createdById = {};
+  function makeMockNode(tag = "div") {
+    const classSet = new Set();
+    const attrs = {};
+    let ownText = "";
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      id: "",
+      dataset: {},
+      children: [],
+      parentNode: null,
+      get textContent() {
+        if (this.children.length === 0) return ownText;
+        return this.children.map((c) => c.textContent).join("");
+      },
+      set textContent(v) {
+        ownText = String(v ?? "");
+        this.children = [];
+      },
+      classList: {
+        add(n) { classSet.add(n); },
+        remove(n) { classSet.delete(n); },
+        toggle(n, f) { if (f) classSet.add(n); else classSet.delete(n); },
+        contains(n) { return classSet.has(n); }
+      },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      appendChild(child) {
+        child.parentNode = this;
+        this.children.push(child);
+        if (child.id) createdById[child.id] = child;
+        return child;
+      },
+      removeChild(child) {
+        this.children = this.children.filter((c) => c !== child);
+        child.parentNode = null;
+      },
+      remove() {
+        if (this.id && createdById[this.id] === this) delete createdById[this.id];
+      }
+    };
+    return node;
+  }
+
   const cardEl = {
     dataset: {},
     classList: { toggle() {}, remove() {} },
@@ -396,6 +500,10 @@ test("content.js builds localized status chip labels for system locale", () => {
       return [];
     }
   };
+  const storageData = { popupActiveUntil: 0 };
+  const storageListeners = [];
+  const docRoot = makeMockNode("html");
+
   const sandbox = {
     navigator: { languages: ["es-ES"], language: "es-ES" },
     location: { pathname: "/" },
@@ -405,9 +513,10 @@ test("content.js builds localized status chip labels for system locale", () => {
     MutationObserver: class { observe() {} disconnect() {} },
     document: {
       hidden: false,
-      documentElement: { appendChild() {}, scrollHeight: 800 },
-      getElementById(id) { return id === "sortube-status" ? chipEl : null; },
-      createElement() { return chipEl; },
+      documentElement: docRoot,
+      getElementById(id) { return createdById[id] || null; },
+      createElement(tag) { return makeMockNode(tag); },
+      createElementNS(_ns, tag) { return makeMockNode(tag); },
       querySelector(sel) {
         if (sel === "ytd-browse") return { getAttribute: () => "home" };
         if (sel === "ytd-two-column-browse-results-renderer") return homeRootEl;
@@ -418,14 +527,30 @@ test("content.js builds localized status chip labels for system locale", () => {
     },
     window: {
       scrollY: 0,
+      innerWidth: 1280,
       innerHeight: 800,
       addEventListener() {},
-      setTimeout(fn) { return setTimeout(fn, 0); },
-      scrollTo() {}
+      setTimeout(fn, ms) { return setTimeout(fn, ms); },
+      scrollTo() {},
+      matchMedia: () => ({ matches: true })
+    },
+    chrome: {
+      storage: {
+        local: {
+          get(defaults, cb) {
+            cb({ ...defaults, ...storageData });
+          },
+          set(items) {
+            Object.assign(storageData, items);
+          }
+        },
+        onChanged: {
+          addListener(fn) { storageListeners.push(fn); }
+        }
+      }
     },
     setTimeout,
-    clearTimeout,
-    chrome: undefined
+    clearTimeout
   };
   sandbox.globalThis = sandbox;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "i18n.js"), "utf8"), sandbox, { filename: "i18n.js" });
@@ -434,8 +559,51 @@ test("content.js builds localized status chip labels for system locale", () => {
 
   return new Promise((resolve) => {
     setTimeout(() => {
-      assert.match(chipEl.textContent, /^Sortube · 1–3 h · 1 coinciden · /);
-      resolve();
-    }, 200);
+      assert.equal(createdById["sortube-status"], undefined);
+      assert.ok(createdById["sortube-toast"]);
+      assert.equal(createdById["sortube-toast"].dataset.state, "loading");
+      assert.equal(createdById["sortube-toast"].textContent, "Buscando videos");
+      assert.equal(storageData.feedStatus.state, "loading");
+
+      // Opening popup immediately suppresses the page toast
+      const future = Date.now() + 4000;
+      storageData.popupActiveUntil = future;
+      storageListeners.forEach((fn) => fn({ popupActiveUntil: { newValue: future } }, "local"));
+      assert.equal(createdById["sortube-toast"], undefined);
+
+      // Closing popup while loading restores the toast without matched count
+      storageData.popupActiveUntil = 0;
+      storageListeners.forEach((fn) => fn({ popupActiveUntil: { newValue: 0 } }, "local"));
+      assert.ok(createdById["sortube-toast"]);
+      assert.equal(createdById["sortube-toast"].textContent, "Buscando videos");
+
+      // Re-enabling with enough matched cards transitions toast to done ("Selección completada")
+      const cards = Array.from({ length: 12 }, (_, idx) => ({
+        ...cardEl,
+        dataset: {},
+        childNodes: [
+          {
+            nodeType: 1,
+            tagName: "A",
+            getAttribute: (k) => (k === "href" ? `/watch?v=testvid00${idx}` : null),
+            childNodes: [{ nodeType: 3, nodeValue: "1:30:00" }]
+          }
+        ]
+      }));
+      homeRootEl.querySelectorAll = (sel) => (sel === "ytd-rich-item-renderer" ? cards : []);
+      storageListeners.forEach((fn) => fn({ maxMinutes: { newValue: 185 } }, "local"));
+      setTimeout(() => {
+        assert.equal(storageData.feedStatus.state, "done");
+        assert.ok(createdById["sortube-toast"]);
+        assert.equal(createdById["sortube-toast"].dataset.state, "done");
+        assert.equal(createdById["sortube-toast"].textContent, "Selección completada");
+
+        // Clean up timers by disabling filter
+        storageListeners.forEach((fn) => fn({ enabled: { newValue: false } }, "local"));
+        assert.equal(storageData.feedStatus.state, "idle");
+        assert.equal(createdById["sortube-toast"], undefined);
+        resolve();
+      }, 160);
+    }, 180);
   });
 });

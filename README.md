@@ -13,7 +13,7 @@ By default, videos from 1 to 3 hours stay visible. In the Sortube popup you can 
 
 ## Localization
 
-Sortube automatically detects your system/browser language (`navigator.languages`, `navigator.language`, `chrome.i18n.getUILanguage()`) and displays the popup, status pill, and extension metadata in that language (falling back to English for unsupported locales).
+Sortube automatically detects your system/browser language (`navigator.languages`, `navigator.language`, `chrome.i18n.getUILanguage()`) and displays the popup, toast notifications, and extension metadata in that language (falling back to English for unsupported locales).
 
 Supported languages: English (`en`), Русский (`ru`), Español (`es`), Português (`pt_BR`), Français (`fr`), Deutsch (`de`), Italiano (`it`), Українська (`uk`), Polski (`pl`), Türkçe (`tr`), 日本語 (`ja`), 한국어 (`ko`), 简体中文 (`zh_CN`), 繁體中文 (`zh_TW`), हिन्दी (`hi`), Bahasa Indonesia (`id`).
 

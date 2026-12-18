@@ -35,10 +35,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "matched {count}",
-      chipLoading: "loading feed",
-      chipShort: "no more matches",
-      chipDone: "screen filled"
+      statusPicking: "Picking videos",
+      statusDone: "Selection complete"
     },
     ru: {
       htmlLang: "ru",
@@ -73,10 +71,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "подошло {count}",
-      chipLoading: "долистываю ленту",
-      chipShort: "в ленте больше нет",
-      chipDone: "экран заполнен"
+      statusPicking: "Подбираем видео",
+      statusDone: "Подбор завершён"
     },
     es: {
       htmlLang: "es",
@@ -111,10 +107,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count} coinciden",
-      chipLoading: "cargando feed",
-      chipShort: "no hay más",
-      chipDone: "pantalla llena"
+      statusPicking: "Buscando videos",
+      statusDone: "Selección completada"
     },
     pt_BR: {
       htmlLang: "pt-BR",
@@ -149,10 +143,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count} encontrados",
-      chipLoading: "carregando feed",
-      chipShort: "fim do feed",
-      chipDone: "tela preenchida"
+      statusPicking: "Selecionando vídeos",
+      statusDone: "Seleção concluída"
     },
     fr: {
       htmlLang: "fr",
@@ -187,10 +179,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count} trouvées",
-      chipLoading: "chargement du flux",
-      chipShort: "fin du flux",
-      chipDone: "écran rempli"
+      statusPicking: "Sélection des vidéos",
+      statusDone: "Sélection terminée"
     },
     de: {
       htmlLang: "de",
@@ -225,10 +215,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count} Treffer",
-      chipLoading: "lade Feed",
-      chipShort: "keine weiteren",
-      chipDone: "Bildschirm voll"
+      statusPicking: "Videos werden gesucht",
+      statusDone: "Auswahl abgeschlossen"
     },
     it: {
       htmlLang: "it",
@@ -263,10 +251,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count} trovati",
-      chipLoading: "caricamento feed",
-      chipShort: "fine del feed",
-      chipDone: "schermo pieno"
+      statusPicking: "Ricerca dei video",
+      statusDone: "Selezione completata"
     },
     uk: {
       htmlLang: "uk",
@@ -301,10 +287,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "підійшло {count}",
-      chipLoading: "догортаю стрічку",
-      chipShort: "у стрічці більше немає",
-      chipDone: "екран заповнено"
+      statusPicking: "Підбираємо відео",
+      statusDone: "Підбір завершено"
     },
     pl: {
       htmlLang: "pl",
@@ -339,10 +323,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "pasuje {count}",
-      chipLoading: "ładowanie feedu",
-      chipShort: "brak więcej filmów",
-      chipDone: "ekran wypełniony"
+      statusPicking: "Dobieranie filmów",
+      statusDone: "Dobór zakończony"
     },
     tr: {
       htmlLang: "tr",
@@ -377,10 +359,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count} eşleşti",
-      chipLoading: "akış yükleniyor",
-      chipShort: "başka video yok",
-      chipDone: "ekran doldu"
+      statusPicking: "Videolar seçiliyor",
+      statusDone: "Seçim tamamlandı"
     },
     ja: {
       htmlLang: "ja",
@@ -415,10 +395,8 @@
       rangeExactSuffix: "ちょうど",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count}件一致",
-      chipLoading: "読み込み中",
-      chipShort: "これ以上ありません",
-      chipDone: "表示完了"
+      statusPicking: "動画を選別中",
+      statusDone: "選別が完了しました"
     },
     ko: {
       htmlLang: "ko",
@@ -453,10 +431,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count}개 일치",
-      chipLoading: "피드 불러오는 중",
-      chipShort: "더 이상 없음",
-      chipDone: "화면 채움"
+      statusPicking: "동영상 선별 중",
+      statusDone: "선별 완료"
     },
     zh_CN: {
       htmlLang: "zh-CN",
@@ -491,10 +467,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "匹配 {count}",
-      chipLoading: "正在加载",
-      chipShort: "没有更多了",
-      chipDone: "已填满屏幕"
+      statusPicking: "正在筛选视频",
+      statusDone: "筛选完成"
     },
     zh_TW: {
       htmlLang: "zh-TW",
@@ -529,10 +503,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "符合 {count}",
-      chipLoading: "正在載入",
-      chipShort: "沒有更多了",
-      chipDone: "已填滿畫面"
+      statusPicking: "正在篩選影片",
+      statusDone: "篩選完成"
     },
     hi: {
       htmlLang: "hi",
@@ -567,10 +539,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count} मिले",
-      chipLoading: "फ़ीड लोड हो रहा है",
-      chipShort: "और वीडियो नहीं",
-      chipDone: "स्क्रीन भर गई"
+      statusPicking: "वीडियो चुने जा रहे हैं",
+      statusDone: "चयन पूरा हुआ"
     },
     id: {
       htmlLang: "id",
@@ -605,10 +575,8 @@
       rangeExactSuffix: "",
       rangeSep: " – ",
       compactRangeSep: "–",
-      chipMatched: "{count} cocok",
-      chipLoading: "memuat feed",
-      chipShort: "feed habis",
-      chipDone: "layar penuh"
+      statusPicking: "Memilih video",
+      statusDone: "Pemilihan selesai"
     }
   };
 

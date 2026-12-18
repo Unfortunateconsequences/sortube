@@ -22,6 +22,24 @@
     </label>
   </header>
 
+  <div id="status-slot" class="status-slot" data-state="idle" aria-hidden="true">
+    <div class="status-slot__inner">
+      <div id="status-pill" class="status-pill" role="status" aria-live="polite">
+        <span class="status-icon" aria-hidden="true">
+          <svg class="status-spinner" viewBox="0 0 16 16" fill="none">
+            <circle class="status-spinner__track" cx="8" cy="8" r="5.5" stroke-width="1.8" />
+            <path class="status-spinner__arc" d="M8 2.5A5.5 5.5 0 0 1 13.5 8" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <svg class="status-check" viewBox="0 0 16 16" fill="none">
+            <circle class="status-check__ring" cx="8" cy="8" r="6" stroke-width="1.5" />
+            <path class="status-check__path" d="M4.9 8.3L7.1 10.5L11.3 5.9" pathLength="1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span id="status-text" class="status-text"></span>
+      </div>
+    </div>
+  </div>
+
   <main id="controls" class="controls">
     <section class="duration-hero" data-i18n-attr="aria-label:durationHeroLabel" aria-label="Selected duration">
       <span class="duration-caption" data-i18n="durationCaption">Video duration</span>

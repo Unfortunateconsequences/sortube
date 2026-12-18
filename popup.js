@@ -23,8 +23,13 @@
   var SPRING_OMEGA = 38;
   var SPRING_CRIT_EASING =
     "linear(0, 0.046 5%, 0.149 10%, 0.272 15%, 0.394 20%, 0.605 30%, 0.755 40%, 0.853 50%, 0.914 60%, 0.951 70%, 0.972 80%, 0.984 90%, 1)";
+  var POPUP_TTL_MS = 3500;
+  var POPUP_HEARTBEAT_MS = 1200;
+  var STATUS_MIN_LOADING_MS = 260;
 
   var controlsEl = document.getElementById("controls");
+  var statusSlotEl = document.getElementById("status-slot");
+  var statusTextEl = document.getElementById("status-text");
   var enabledInput = document.getElementById("enabled");
   var minRange = document.getElementById("min-minutes");
   var maxRange = document.getElementById("max-minutes");
@@ -46,6 +51,11 @@
   var activeDrag = null;
   var activePointerId = null;
   var prevSummaryState = null;
+  var currentStatusState = "idle";
+  var lastFeedStatus = "idle";
+  var loadingStartedAt = 0;
+  var statusTransitionTimer = null;
+  var heartbeatTimer = null;
 
   function applyI18n() {
     if (!I18n || !localePack) return;
@@ -489,6 +499,138 @@
     save({ animateSlider: false, animateSummary: true });
   }
 
+  function statusLabel(state) {
+    if (state === "loading") return I18n ? I18n.t("statusPicking", null, activeLocale) : "Picking videos";
+    if (state === "done") return I18n ? I18n.t("statusDone", null, activeLocale) : "Selection complete";
+    return "";
+  }
+
+  function updateStatusText(nextText, shouldAnimate) {
+    if (!statusTextEl) return;
+    var prevText = statusTextEl._currentText || "";
+    if (prevText === nextText) return;
+    statusTextEl._currentText = nextText;
+
+    if (statusTextEl._exitNode && statusTextEl._exitNode.parentNode === statusTextEl) {
+      statusTextEl._exitNode.parentNode.removeChild(statusTextEl._exitNode);
+      statusTextEl._exitNode = null;
+    }
+
+    if (!nextText) {
+      statusTextEl.textContent = "";
+      statusTextEl._glyph = null;
+      return;
+    }
+
+    if (!shouldAnimate || !prevText || prefersReducedMotion() || typeof statusTextEl.animate !== "function") {
+      statusTextEl.textContent = "";
+      var plainGlyph = document.createElement("span");
+      plainGlyph.className = "status-text__glyph";
+      plainGlyph.textContent = nextText;
+      statusTextEl.appendChild(plainGlyph);
+      statusTextEl._glyph = plainGlyph;
+      return;
+    }
+
+    var exitGlyph = document.createElement("span");
+    exitGlyph.className = "status-text__glyph status-text__glyph--exit";
+    exitGlyph.textContent = prevText;
+    statusTextEl.appendChild(exitGlyph);
+    statusTextEl._exitNode = exitGlyph;
+    var exitAnim = exitGlyph.animate(
+      [
+        { transform: "translateY(0%)", opacity: 1, filter: "blur(0px)" },
+        { transform: "translateY(-65%)", opacity: 0, filter: "blur(2px)" }
+      ],
+      { duration: 170, easing: SPRING_CRIT_EASING, fill: "forwards" }
+    );
+    exitAnim.onfinish = function () {
+      if (exitGlyph.parentNode === statusTextEl) statusTextEl.removeChild(exitGlyph);
+      if (statusTextEl._exitNode === exitGlyph) statusTextEl._exitNode = null;
+    };
+
+    if (!statusTextEl._glyph || statusTextEl._glyph.parentNode !== statusTextEl) {
+      var glyph = document.createElement("span");
+      glyph.className = "status-text__glyph";
+      statusTextEl.appendChild(glyph);
+      statusTextEl._glyph = glyph;
+    }
+    statusTextEl._glyph.textContent = nextText;
+    animateElement(
+      statusTextEl._glyph,
+      [
+        { transform: "translateY(65%)", opacity: 0, filter: "blur(2px)" },
+        { transform: "translateY(0%)", opacity: 1, filter: "blur(0px)" }
+      ],
+      210
+    );
+  }
+
+  function setStatusVisualState(state, shouldAnimate) {
+    if (!statusSlotEl) return;
+    currentStatusState = state;
+    statusSlotEl.dataset.state = state;
+    statusSlotEl.setAttribute("aria-hidden", state === "idle" ? "true" : "false");
+    if (state === "loading") {
+      loadingStartedAt = Date.now();
+    }
+    if (state !== "idle") {
+      updateStatusText(statusLabel(state), shouldAnimate);
+    }
+  }
+
+  function applyFeedStatus(rawState, shouldAnimate) {
+    var nextState = rawState === "loading" || rawState === "done" ? rawState : "idle";
+    if (!enabledInput.checked) nextState = "idle";
+    if (statusTransitionTimer) {
+      clearTimeout(statusTransitionTimer);
+      statusTransitionTimer = null;
+    }
+    if (nextState === currentStatusState) return;
+
+    if (
+      shouldAnimate
+      && currentStatusState === "loading"
+      && nextState === "done"
+      && !prefersReducedMotion()
+    ) {
+      var elapsed = Date.now() - loadingStartedAt;
+      if (elapsed < STATUS_MIN_LOADING_MS) {
+        statusTransitionTimer = setTimeout(function () {
+          statusTransitionTimer = null;
+          setStatusVisualState("done", true);
+        }, STATUS_MIN_LOADING_MS - elapsed);
+        return;
+      }
+    }
+
+    setStatusVisualState(nextState, shouldAnimate);
+  }
+
+  function touchPopupHeartbeat() {
+    if (!globalThis.chrome || !chrome.storage || !chrome.storage.local) return;
+    try {
+      chrome.storage.local.set({ popupActiveUntil: Date.now() + POPUP_TTL_MS });
+    } catch (err) {}
+  }
+
+  function startPopupHeartbeat() {
+    touchPopupHeartbeat();
+    if (heartbeatTimer || typeof setInterval !== "function") return;
+    heartbeatTimer = setInterval(touchPopupHeartbeat, POPUP_HEARTBEAT_MS);
+  }
+
+  function clearPopupHeartbeat() {
+    if (heartbeatTimer && typeof clearInterval === "function") {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (!globalThis.chrome || !chrome.storage || !chrome.storage.local) return;
+    try {
+      chrome.storage.local.set({ popupActiveUntil: 0 });
+    } catch (err) {}
+  }
+
   function finishPreload() {
     if (!document.body || !document.body.classList) return;
     if (typeof requestAnimationFrame === "function") {
@@ -504,12 +646,22 @@
 
   applyI18n();
   renderTicks();
+  startPopupHeartbeat();
 
   if (!globalThis.chrome || !chrome.storage || !chrome.storage.local) {
     paint({ animateSlider: false, animateSummary: false });
+    applyFeedStatus("idle", false);
     finishPreload();
   } else {
-    chrome.storage.local.get(DEFAULTS, function (stored) {
+    var storageDefaults = {
+      enabled: DEFAULTS.enabled,
+      minEnabled: DEFAULTS.minEnabled,
+      minMinutes: DEFAULTS.minMinutes,
+      maxEnabled: DEFAULTS.maxEnabled,
+      maxMinutes: DEFAULTS.maxMinutes,
+      feedStatus: null
+    };
+    chrome.storage.local.get(storageDefaults, function (stored) {
       enabledInput.checked = stored.enabled !== false;
       var minEnabled = stored.minEnabled !== false;
       var maxEnabled = stored.maxEnabled !== false;
@@ -525,12 +677,30 @@
       minRange.value = String(clamped.minIdx);
       maxRange.value = String(clamped.maxIdx);
       paint({ animateSlider: false, animateSummary: false });
+      lastFeedStatus = stored.feedStatus && stored.feedStatus.state ? stored.feedStatus.state : "idle";
+      applyFeedStatus(lastFeedStatus, false);
       finishPreload();
     });
+
+    if (chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === "function") {
+      chrome.storage.onChanged.addListener(function (changes, area) {
+        if (area !== "local") return;
+        if (Object.prototype.hasOwnProperty.call(changes, "feedStatus")) {
+          var next = changes.feedStatus.newValue;
+          lastFeedStatus = next && next.state ? next.state : "idle";
+          applyFeedStatus(lastFeedStatus, true);
+        }
+      });
+    }
   }
 
   enabledInput.addEventListener("change", function () {
     save({ animateSlider: false, animateSummary: false });
+    if (!enabledInput.checked) {
+      applyFeedStatus("idle", true);
+    } else {
+      applyFeedStatus(lastFeedStatus, true);
+    }
   });
 
   minRange.addEventListener("input", function () {
@@ -585,6 +755,8 @@
 
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("pagehide", clearPopupHeartbeat);
+  window.addEventListener("unload", clearPopupHeartbeat);
 
   presets.forEach(function (button) {
     button.addEventListener("click", function () {

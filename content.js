@@ -15,6 +15,11 @@
   var MAX_PUMPS = 18;
   var MAX_STALLS = 3;
   var PENDING_TRIES = 8;
+  var TOAST_MIN_LOADING_MS = 260;
+  var TOAST_DONE_HOLD_MS = 2200;
+  var TOAST_EXIT_MS = 240;
+  var SPRING_CRIT_EASING =
+    "linear(0, 0.046 5%, 0.149 10%, 0.272 15%, 0.394 20%, 0.605 30%, 0.755 40%, 0.853 50%, 0.914 60%, 0.951 70%, 0.972 80%, 0.984 90%, 1)";
 
   var settings = {
     enabled: DEFAULTS.enabled,
@@ -38,6 +43,14 @@
   var followupTimer = null;
   var pageEnteredAt = Date.now();
   var observer = null;
+  var popupActiveUntil = 0;
+  var lastPublishedStatus = null;
+  var currentFeedState = "idle";
+  var toastState = "idle";
+  var toastLoadingAt = 0;
+  var toastDoneTimer = null;
+  var toastHideTimer = null;
+  var toastRemoveTimer = null;
 
   function normalizeMinutes(value, fallback) {
     return D.normalizeMinutes(value, fallback);
@@ -53,10 +66,6 @@
   function rangeKey() {
     var limit = bounds();
     return (limit.min == null ? "" : String(limit.min)) + ":" + (limit.max == null ? "" : String(limit.max));
-  }
-
-  function rangeLabel() {
-    return D.formatRangeLabel(settings.minEnabled, settings.minMinutes, settings.maxMinutes, settings.maxEnabled, activeLocale);
   }
 
   function isHome() {
@@ -247,32 +256,261 @@
     return { items: items.length, kept: kept, pending: pending };
   }
 
-  function chip() {
-    var el = document.getElementById("sortube-status");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "sortube-status";
-      el.setAttribute("role", "status");
-      el.setAttribute("aria-live", "polite");
-      document.documentElement.appendChild(el);
+  function prefersReducedMotion() {
+    return typeof window !== "undefined"
+      && typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function isPopupOpen() {
+    return popupActiveUntil > Date.now();
+  }
+
+  function statusTextFor(state) {
+    if (state === "loading") return I18n ? I18n.t("statusPicking", null, activeLocale) : "Picking videos";
+    if (state === "done") return I18n ? I18n.t("statusDone", null, activeLocale) : "Selection complete";
+    return "";
+  }
+
+  function makeSvgNode(tag, attrs) {
+    var node = typeof document.createElementNS === "function"
+      ? document.createElementNS("http://www.w3.org/2000/svg", tag)
+      : document.createElement(tag);
+    if (attrs && typeof node.setAttribute === "function") {
+      Object.keys(attrs).forEach(function (key) {
+        node.setAttribute(key, String(attrs[key]));
+      });
     }
+    return node;
+  }
+
+  function clearToastTimers() {
+    clearTimeout(toastDoneTimer);
+    clearTimeout(toastHideTimer);
+    clearTimeout(toastRemoveTimer);
+    toastDoneTimer = null;
+    toastHideTimer = null;
+    toastRemoveTimer = null;
+  }
+
+  function ensureToast() {
+    var el = document.getElementById("sortube-toast");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "sortube-toast";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.dataset.state = "idle";
+
+    var icon = document.createElement("span");
+    icon.className = "sortube-toast__icon";
+    icon.setAttribute("aria-hidden", "true");
+
+    var spinner = makeSvgNode("svg", { class: "sortube-toast__spinner", viewBox: "0 0 16 16", fill: "none" });
+    spinner.appendChild(makeSvgNode("circle", {
+      class: "sortube-toast__spinner-track",
+      cx: 8,
+      cy: 8,
+      r: 5.5,
+      "stroke-width": 1.8
+    }));
+    spinner.appendChild(makeSvgNode("path", {
+      class: "sortube-toast__spinner-arc",
+      d: "M8 2.5A5.5 5.5 0 0 1 13.5 8",
+      "stroke-width": 1.8,
+      "stroke-linecap": "round"
+    }));
+
+    var check = makeSvgNode("svg", { class: "sortube-toast__check", viewBox: "0 0 16 16", fill: "none" });
+    check.appendChild(makeSvgNode("circle", {
+      class: "sortube-toast__check-ring",
+      cx: 8,
+      cy: 8,
+      r: 6,
+      "stroke-width": 1.5
+    }));
+    check.appendChild(makeSvgNode("path", {
+      class: "sortube-toast__check-path",
+      d: "M4.9 8.3L7.1 10.5L11.3 5.9",
+      pathLength: 1,
+      "stroke-width": 1.8,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round"
+    }));
+
+    icon.appendChild(spinner);
+    icon.appendChild(check);
+
+    var textWrap = document.createElement("span");
+    textWrap.className = "sortube-toast__text";
+
+    el.appendChild(icon);
+    el.appendChild(textWrap);
+    el._textWrap = textWrap;
+    document.documentElement.appendChild(el);
     return el;
   }
 
-  function removeChip() {
-    var el = document.getElementById("sortube-status");
-    if (el) el.remove();
+  function updateToastText(el, nextText, shouldAnimate) {
+    var wrap = el._textWrap;
+    if (!wrap) return;
+    var prevText = wrap._currentText || "";
+    if (prevText === nextText) return;
+    wrap._currentText = nextText;
+
+    if (wrap._exitNode && wrap._exitNode.parentNode === wrap) {
+      wrap._exitNode.parentNode.removeChild(wrap._exitNode);
+      wrap._exitNode = null;
+    }
+
+    if (!shouldAnimate || !prevText || prefersReducedMotion() || typeof wrap.animate !== "function") {
+      wrap.textContent = "";
+      var plain = document.createElement("span");
+      plain.className = "sortube-toast__glyph";
+      plain.textContent = nextText;
+      wrap.appendChild(plain);
+      wrap._glyph = plain;
+      return;
+    }
+
+    var exitGlyph = document.createElement("span");
+    exitGlyph.className = "sortube-toast__glyph sortube-toast__glyph--exit";
+    exitGlyph.textContent = prevText;
+    wrap.appendChild(exitGlyph);
+    wrap._exitNode = exitGlyph;
+    var exitAnim = exitGlyph.animate(
+      [
+        { transform: "translateY(0%)", opacity: 1, filter: "blur(0px)" },
+        { transform: "translateY(-65%)", opacity: 0, filter: "blur(2px)" }
+      ],
+      { duration: 170, easing: SPRING_CRIT_EASING, fill: "forwards" }
+    );
+    exitAnim.onfinish = function () {
+      if (exitGlyph.parentNode === wrap) wrap.removeChild(exitGlyph);
+      if (wrap._exitNode === exitGlyph) wrap._exitNode = null;
+    };
+
+    if (!wrap._glyph || wrap._glyph.parentNode !== wrap) {
+      var glyph = document.createElement("span");
+      glyph.className = "sortube-toast__glyph";
+      wrap.appendChild(glyph);
+      wrap._glyph = glyph;
+    }
+    wrap._glyph.textContent = nextText;
+    wrap._glyph.animate(
+      [
+        { transform: "translateY(65%)", opacity: 0, filter: "blur(2px)" },
+        { transform: "translateY(0%)", opacity: 1, filter: "blur(0px)" }
+      ],
+      { duration: 210, easing: SPRING_CRIT_EASING, fill: "both" }
+    );
   }
 
-  function updateChip(state, kept) {
-    var el = chip();
-    var matchedText = I18n ? I18n.t("chipMatched", { count: kept }, activeLocale) : ("matched " + kept);
-    var statusKey = state === "loading" ? "chipLoading" : (state === "short" ? "chipShort" : "chipDone");
-    var statusText = I18n
-      ? I18n.t(statusKey, null, activeLocale)
-      : (state === "loading" ? "loading feed" : (state === "short" ? "no more matches" : "screen filled"));
-    var label = "Sortube · " + rangeLabel() + " · " + matchedText + " · " + statusText;
-    if (el.textContent !== label) el.textContent = label;
+  function removeToast(immediate) {
+    clearToastTimers();
+    toastState = "idle";
+    var el = document.getElementById("sortube-toast");
+    if (!el) return;
+    if (immediate || prefersReducedMotion()) {
+      el.remove();
+      return;
+    }
+    if (el.classList) el.classList.remove("is-visible");
+    toastRemoveTimer = window.setTimeout(function () {
+      toastRemoveTimer = null;
+      var node = document.getElementById("sortube-toast");
+      if (node && toastState === "idle") node.remove();
+    }, TOAST_EXIT_MS);
+  }
+
+  function scheduleToastAutoHide() {
+    clearTimeout(toastHideTimer);
+    toastHideTimer = window.setTimeout(function () {
+      toastHideTimer = null;
+      removeToast(false);
+    }, TOAST_DONE_HOLD_MS);
+  }
+
+  function applyToastState(nextState) {
+    var existing = document.getElementById("sortube-toast");
+    if (nextState === "idle" || isPopupOpen()) {
+      if (existing || toastState !== "idle") removeToast(false);
+      return;
+    }
+
+    clearTimeout(toastRemoveTimer);
+    toastRemoveTimer = null;
+
+    if (nextState === "loading") {
+      clearTimeout(toastDoneTimer);
+      clearTimeout(toastHideTimer);
+      toastDoneTimer = null;
+      toastHideTimer = null;
+      var el = ensureToast();
+      var hadText = !!(el._textWrap && el._textWrap._currentText);
+      toastState = "loading";
+      toastLoadingAt = Date.now();
+      el.dataset.state = "loading";
+      updateToastText(el, statusTextFor("loading"), hadText);
+      if (el.classList) {
+        if (typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(function () { el.classList.add("is-visible"); });
+        } else {
+          el.classList.add("is-visible");
+        }
+      }
+      return;
+    }
+
+    if (nextState === "done") {
+      if (toastState === "done" && existing) return;
+      if (toastState === "loading" && !prefersReducedMotion()) {
+        var elapsed = Date.now() - toastLoadingAt;
+        if (elapsed < TOAST_MIN_LOADING_MS) {
+          clearTimeout(toastDoneTimer);
+          toastDoneTimer = window.setTimeout(function () {
+            toastDoneTimer = null;
+            if (!isPopupOpen() && currentFeedState === "done") {
+              applyToastState("done");
+            }
+          }, TOAST_MIN_LOADING_MS - elapsed);
+          return;
+        }
+      }
+      var doneEl = ensureToast();
+      var animateSwap = toastState === "loading";
+      toastState = "done";
+      doneEl.dataset.state = "done";
+      updateToastText(doneEl, statusTextFor("done"), animateSwap);
+      if (doneEl.classList) {
+        if (typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(function () { doneEl.classList.add("is-visible"); });
+        } else {
+          doneEl.classList.add("is-visible");
+        }
+      }
+      scheduleToastAutoHide();
+    }
+  }
+
+  function publishFeedStatus(state) {
+    if (lastPublishedStatus === state) return;
+    lastPublishedStatus = state;
+    if (!globalThis.chrome || !chrome.storage || !chrome.storage.local) return;
+    try {
+      chrome.storage.local.set({
+        feedStatus: {
+          state: state,
+          updatedAt: Date.now()
+        }
+      });
+    } catch (err) {}
+  }
+
+  function setFeedStatus(state) {
+    currentFeedState = state;
+    publishFeedStatus(state);
+    applyToastState(state);
   }
 
   function nudge() {
@@ -318,14 +556,14 @@
       var state = counts(root);
       if (!shouldPump(state, target)) {
         settled = true;
-        updateChip(state.kept >= target ? "done" : "short", state.kept);
+        setFeedStatus("done");
         finishScroll();
         return;
       }
       var beforeCount = state.items;
       pumps += 1;
       pumping = true;
-      updateChip("loading", state.kept);
+      setFeedStatus("loading");
       nudge();
       followupTimer = window.setTimeout(function () {
         pumping = false;
@@ -345,8 +583,8 @@
         clearTimers();
         pumping = false;
         clearMarks();
-        removeChip();
       }
+      setFeedStatus("idle");
       return;
     }
     active = true;
@@ -372,25 +610,25 @@
 
     var target = targetCount(root);
     if (settled) {
-      updateChip(state.kept >= target ? "done" : "short", state.kept);
+      setFeedStatus("done");
       return;
     }
 
     var waitingForFirstBadges = state.pending > 0 && pumps === 0 && Date.now() - pageEnteredAt < 1100;
     if (waitingForFirstBadges) {
-      updateChip("loading", state.kept);
+      setFeedStatus("loading");
       scheduleScan();
       return;
     }
 
     if (shouldPump(state, target)) {
-      updateChip("loading", state.kept);
+      setFeedStatus("loading");
       schedulePump();
       return;
     }
 
     settled = true;
-    updateChip(state.kept >= target ? "done" : "short", state.kept);
+    setFeedStatus("done");
     finishScroll();
   }
 
@@ -423,10 +661,12 @@
     document.addEventListener("yt-navigate-finish", function () {
       resetSession();
       allowAutoScroll = true;
+      setFeedStatus(settings.enabled && isHome() ? "loading" : "idle");
       scheduleScan();
     }, true);
     window.addEventListener("popstate", function () {
       resetSession();
+      setFeedStatus(settings.enabled && isHome() ? "loading" : "idle");
       scheduleScan();
     });
   }
@@ -436,8 +676,8 @@
     observer = new MutationObserver(function (mutations) {
       for (var i = 0; i < mutations.length; i += 1) {
         var target = mutations[i].target;
-        if (target && target.id === "sortube-status") continue;
-        if (target && target.closest && target.closest("#sortube-status")) continue;
+        if (target && target.id === "sortube-toast") continue;
+        if (target && target.closest && target.closest("#sortube-toast")) continue;
         scheduleScan();
         return;
       }
@@ -468,14 +708,34 @@
   bindUiEvents();
 
   try {
-    chrome.storage.local.get(DEFAULTS, function (stored) {
-      applyStored(stored || DEFAULTS);
+    var storageQuery = {
+      enabled: DEFAULTS.enabled,
+      minEnabled: DEFAULTS.minEnabled,
+      minMinutes: DEFAULTS.minMinutes,
+      maxEnabled: DEFAULTS.maxEnabled,
+      maxMinutes: DEFAULTS.maxMinutes,
+      popupActiveUntil: 0
+    };
+    chrome.storage.local.get(storageQuery, function (stored) {
+      var source = stored || DEFAULTS;
+      popupActiveUntil = Number(source.popupActiveUntil) || 0;
+      applyStored(source);
       allowAutoScroll = (window.scrollY || 0) < 160;
       bindObserver();
+      if (settings.enabled && isHome()) setFeedStatus("loading");
+      else setFeedStatus("idle");
       scheduleScan();
     });
     chrome.storage.onChanged.addListener(function (changes, area) {
       if (area !== "local") return;
+      if (Object.prototype.hasOwnProperty.call(changes, "popupActiveUntil")) {
+        popupActiveUntil = Number(changes.popupActiveUntil.newValue) || 0;
+        if (isPopupOpen()) {
+          removeToast(false);
+        } else if (currentFeedState === "loading") {
+          applyToastState("loading");
+        }
+      }
       var nextMaxEnabled = Object.prototype.hasOwnProperty.call(changes, "maxEnabled")
         ? changes.maxEnabled.newValue !== false && changes.maxEnabled.newValue !== "false"
         : settings.maxEnabled;
@@ -511,11 +771,15 @@
       allowAutoScroll = true;
       if (!settings.enabled || !isHome()) {
         active = false;
-        removeChip();
-      } else scheduleScan();
+        setFeedStatus("idle");
+      } else {
+        setFeedStatus("loading");
+        scheduleScan();
+      }
     });
   } catch (err) {
     bindObserver();
+    if (settings.enabled && isHome()) setFeedStatus("loading");
     scheduleScan();
   }
 })();
