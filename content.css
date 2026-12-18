@@ -1,8 +1,6 @@
 ytd-rich-item-renderer.sortube-hidden,
 ytd-rich-section-renderer.sortube-hidden,
-ytd-reel-shelf-renderer.sortube-hidden,
-ytd-ad-slot-renderer.sortube-hidden,
-ytd-statement-banner-renderer.sortube-hidden {
+ytd-reel-shelf-renderer.sortube-hidden {
   display: none !important;
 }
 

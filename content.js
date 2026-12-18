@@ -133,12 +133,6 @@
       && (el.dataset.sortubeState === "keep" || (el.dataset.sortubeState === "hide" && el.dataset.sortubeReason !== "noduration"));
   }
 
-  function isAd(el) {
-    return !!el.querySelector(
-      "ytd-ad-slot-renderer, ytd-display-ad-renderer, ytd-promoted-sparkles-web-renderer, ytd-brand-video-singleton-renderer, ytd-statement-banner-renderer"
-    );
-  }
-
   function sectionHasShorts(section) {
     if (section.matches("ytd-reel-shelf-renderer")) return true;
     if (section.querySelector("ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], a[href*='/shorts/']")) return true;
@@ -164,15 +158,6 @@
     });
   }
 
-  function hideAds(root) {
-    root.querySelectorAll(
-      "ytd-ad-slot-renderer, ytd-display-ad-renderer, ytd-promoted-sparkles-web-renderer, ytd-statement-banner-renderer"
-    ).forEach(function (ad) {
-      var host = ad.closest("ytd-rich-item-renderer, ytd-rich-section-renderer") || ad;
-      if (!decided(host)) mark(host, "hide", "ad");
-    });
-  }
-
   function anchorId(card) {
     var link = card.querySelector("a[href*='watch?v='], a[href*='/shorts/']");
     if (!link) return "";
@@ -193,10 +178,6 @@
       delete card.dataset.sortubeVideoId;
     }
     if (card.dataset.sortubeReason === "noduration" || card.dataset.sortubeState === "pending" || !decided(card)) {
-      if (isAd(card)) {
-        mark(card, "hide", "ad");
-        return;
-      }
       var limit = bounds();
       var result = D.classifyCard(card, limit.min, limit.max);
       if (result.info.videoId) card.dataset.sortubeVideoId = result.info.videoId;
@@ -218,7 +199,7 @@
 
   function collapseSections(root) {
     root.querySelectorAll("ytd-rich-section-renderer").forEach(function (section) {
-      if (section.dataset.sortubeReason === "shorts" || section.dataset.sortubeReason === "ad") return;
+      if (section.dataset.sortubeReason === "shorts") return;
       var items = section.querySelectorAll(":scope > #content ytd-rich-item-renderer, ytd-rich-item-renderer");
       if (!items.length) return;
       var pending = false;
@@ -594,7 +575,6 @@
       return;
     }
 
-    hideAds(root);
     hideShortShelves(root);
     root.querySelectorAll("ytd-rich-item-renderer").forEach(function (card) {
       if (card.closest("ytd-rich-section-renderer.sortube-hidden, ytd-reel-shelf-renderer.sortube-hidden")) return;

@@ -756,7 +756,6 @@
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
   window.addEventListener("pagehide", clearPopupHeartbeat);
-  window.addEventListener("unload", clearPopupHeartbeat);
 
   presets.forEach(function (button) {
     button.addEventListener("click", function () {
