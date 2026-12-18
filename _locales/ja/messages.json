@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Sortube"
+  },
+  "extDescription": {
+    "message": "YouTubeホーム画面を指定した再生時間の動画だけに絞り込み、画面が埋まるまでフィードを自動読み込みします。"
+  }
+}

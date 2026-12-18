@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Sortube"
+  },
+  "extDescription": {
+    "message": "Zeigt auf der YouTube-Startseite nur Videos im gewählten Längenbereich und lädt den Feed, bis der Bildschirm gefüllt ist."
+  }
+}

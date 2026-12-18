@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Sortube"
+  },
+  "extDescription": {
+    "message": "在 YouTube 首頁僅保留指定時長範圍內的影片，並自動繼續載入直到填滿畫面。"
+  }
+}

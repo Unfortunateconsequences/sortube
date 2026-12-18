@@ -1,6 +1,6 @@
 # Sortube
 
-Filters the YouTube home feed by duration. A video outside the range is hidden, and the feed keeps loading until the first screen is filled with matches.
+Filters the YouTube home feed by duration. Videos outside your selected range are hidden, and the feed keeps loading until the first screen is filled with matches.
 
 ## Install in Chrome
 
@@ -9,11 +9,17 @@ Filters the YouTube home feed by duration. A video outside the range is hidden, 
 3. Click **Load unpacked** and select the folder that contains `manifest.json`.
 4. Refresh a YouTube home tab that is already open.
 
-By default, videos of 1 hour or longer stay visible, and the upper bound is off. In the Sortube popup you can turn **From** and **To** on and set the time with the slider or the 20 min, 40 min, and 1 hour presets.
+By default, videos from 1 to 3 hours stay visible. In the Sortube popup you can adjust both bounds on a single non-linear dual-range slider (setting the left handle to `0` disables the minimum, and setting the right handle to `10 h+` disables the maximum) or pick one of the quick presets.
+
+## Localization
+
+Sortube automatically detects your system/browser language (`navigator.languages`, `navigator.language`, `chrome.i18n.getUILanguage()`) and displays the popup, status pill, and extension metadata in that language (falling back to English for unsupported locales).
+
+Supported languages: English (`en`), Русский (`ru`), Español (`es`), Português (`pt_BR`), Français (`fr`), Deutsch (`de`), Italiano (`it`), Українська (`uk`), Polski (`pl`), Türkçe (`tr`), 日本語 (`ja`), 한국어 (`ko`), 简体中文 (`zh_CN`), 繁體中文 (`zh_TW`), हिन्दी (`hi`), Bahasa Indonesia (`id`).
 
 ## По-русски
 
-Фильтр главной YouTube по длительности. Ролик вне диапазона скрывается, лента долистывается, пока первый экран не заполнится подходящими.
+Фильтр главной YouTube по длительности. Ролики вне выбранного диапазона скрываются, а лента автоматически долистывается, пока первый экран не заполнится подходящими видео.
 
 ### Установка в Chrome
 
@@ -22,4 +28,4 @@ By default, videos of 1 hour or longer stay visible, and the upper bound is off.
 3. Нажми «Загрузить распакованное расширение» и выбери папку `C:\Dev\PERSONAL\sortube`.
 4. Обнови уже открытую главную YouTube.
 
-По умолчанию остаются ролики от 1 часа, верхняя граница выключена. В окне Sortube можно включить «От» и «До» и выставить время ползунком или пресетами 20 мин, 40 мин и 1 час.
+По умолчанию остаются ролики от 1 до 3 часов. В окне Sortube оба предела регулируются на едином нелинейном слайдере (левый бегунок на `0` снимает нижнюю границу, правый на `10 ч+` — верхнюю) либо кнопками быстрых пресетов. Интерфейс автоматически подстраивается под язык системы.

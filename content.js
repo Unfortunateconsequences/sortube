@@ -2,12 +2,14 @@
   if (globalThis.__sortubeStarted) return;
   globalThis.__sortubeStarted = true;
 
+  var I18n = globalThis.SortubeI18n;
   var D = globalThis.SortubeDuration;
+  var activeLocale = I18n ? I18n.detectLocale() : "en";
   var DEFAULTS = {
     enabled: true,
     minEnabled: true,
     minMinutes: 60,
-    maxEnabled: false,
+    maxEnabled: true,
     maxMinutes: 180
   };
   var MAX_PUMPS = 18;
@@ -38,9 +40,7 @@
   var observer = null;
 
   function normalizeMinutes(value, fallback) {
-    var n = Math.round(Number(value) / 5) * 5;
-    if (!Number.isFinite(n)) return fallback;
-    return Math.min(600, Math.max(5, n));
+    return D.normalizeMinutes(value, fallback);
   }
 
   function bounds() {
@@ -56,11 +56,7 @@
   }
 
   function rangeLabel() {
-    var parts = [];
-    if (settings.minEnabled) parts.push("от " + D.formatThreshold(settings.minMinutes));
-    if (settings.maxEnabled) parts.push("до " + D.formatThreshold(settings.maxMinutes));
-    if (!parts.length) return "без порога";
-    return parts.join(" · ");
+    return D.formatRangeLabel(settings.minEnabled, settings.minMinutes, settings.maxMinutes, settings.maxEnabled, activeLocale);
   }
 
   function isHome() {
@@ -270,10 +266,12 @@
 
   function updateChip(state, kept) {
     var el = chip();
-    var label = "Sortube · " + rangeLabel() + " · подошло " + kept;
-    if (state === "loading") label += " · долистываю ленту";
-    else if (state === "short") label += " · в ленте больше нет";
-    else label += " · экран заполнен";
+    var matchedText = I18n ? I18n.t("chipMatched", { count: kept }, activeLocale) : ("matched " + kept);
+    var statusKey = state === "loading" ? "chipLoading" : (state === "short" ? "chipShort" : "chipDone");
+    var statusText = I18n
+      ? I18n.t(statusKey, null, activeLocale)
+      : (state === "loading" ? "loading feed" : (state === "short" ? "no more matches" : "screen filled"));
+    var label = "Sortube · " + rangeLabel() + " · " + matchedText + " · " + statusText;
     if (el.textContent !== label) el.textContent = label;
   }
 
@@ -449,18 +447,21 @@
 
   function applyStored(stored) {
     var source = stored || DEFAULTS;
+    var rawMin = source.minMinutes == null ? DEFAULTS.minMinutes : source.minMinutes;
+    var minEnabled = source.minEnabled !== false && source.minEnabled !== "false" && Number(rawMin) > 0;
+    var maxEnabled = source.maxEnabled !== false && source.maxEnabled !== "false";
+    var maxMinutes = normalizeMinutes(
+      source.maxMinutes == null ? DEFAULTS.maxMinutes : source.maxMinutes,
+      DEFAULTS.maxMinutes
+    );
+    var minMinutes = minEnabled ? normalizeMinutes(rawMin, DEFAULTS.minMinutes) : 0;
+    if (minEnabled && maxEnabled && minMinutes > maxMinutes) minMinutes = maxMinutes;
     settings = {
       enabled: source.enabled !== false && source.enabled !== "false",
-      minEnabled: source.minEnabled !== false && source.minEnabled !== "false",
-      minMinutes: normalizeMinutes(
-        source.minMinutes == null ? DEFAULTS.minMinutes : source.minMinutes,
-        DEFAULTS.minMinutes
-      ),
-      maxEnabled: source.maxEnabled === true || source.maxEnabled === "true",
-      maxMinutes: normalizeMinutes(
-        source.maxMinutes == null ? DEFAULTS.maxMinutes : source.maxMinutes,
-        DEFAULTS.maxMinutes
-      )
+      minEnabled: minEnabled,
+      minMinutes: minMinutes,
+      maxEnabled: maxEnabled,
+      maxMinutes: maxMinutes
     };
   }
 
@@ -475,22 +476,28 @@
     });
     chrome.storage.onChanged.addListener(function (changes, area) {
       if (area !== "local") return;
+      var nextMaxEnabled = Object.prototype.hasOwnProperty.call(changes, "maxEnabled")
+        ? changes.maxEnabled.newValue !== false && changes.maxEnabled.newValue !== "false"
+        : settings.maxEnabled;
+      var nextMinEnabled = Object.prototype.hasOwnProperty.call(changes, "minEnabled")
+        ? changes.minEnabled.newValue !== false && changes.minEnabled.newValue !== "false"
+        : settings.minEnabled;
+      var nextMaxMinutes = Object.prototype.hasOwnProperty.call(changes, "maxMinutes")
+        ? normalizeMinutes(changes.maxMinutes.newValue, DEFAULTS.maxMinutes)
+        : settings.maxMinutes;
+      var nextMinMinutes = Object.prototype.hasOwnProperty.call(changes, "minMinutes")
+        ? (Number(changes.minMinutes.newValue) <= 0 ? 0 : normalizeMinutes(changes.minMinutes.newValue, DEFAULTS.minMinutes))
+        : settings.minMinutes;
+      if (nextMinMinutes <= 0) nextMinEnabled = false;
+      if (nextMinEnabled && nextMaxEnabled && nextMinMinutes > nextMaxMinutes) nextMinMinutes = nextMaxMinutes;
       var next = {
         enabled: Object.prototype.hasOwnProperty.call(changes, "enabled")
           ? changes.enabled.newValue !== false
           : settings.enabled,
-        minEnabled: Object.prototype.hasOwnProperty.call(changes, "minEnabled")
-          ? changes.minEnabled.newValue !== false
-          : settings.minEnabled,
-        minMinutes: Object.prototype.hasOwnProperty.call(changes, "minMinutes")
-          ? normalizeMinutes(changes.minMinutes.newValue, DEFAULTS.minMinutes)
-          : settings.minMinutes,
-        maxEnabled: Object.prototype.hasOwnProperty.call(changes, "maxEnabled")
-          ? changes.maxEnabled.newValue === true
-          : settings.maxEnabled,
-        maxMinutes: Object.prototype.hasOwnProperty.call(changes, "maxMinutes")
-          ? normalizeMinutes(changes.maxMinutes.newValue, DEFAULTS.maxMinutes)
-          : settings.maxMinutes
+        minEnabled: nextMinEnabled,
+        minMinutes: nextMinMinutes,
+        maxEnabled: nextMaxEnabled,
+        maxMinutes: nextMaxMinutes
       };
       if (
         next.enabled === settings.enabled

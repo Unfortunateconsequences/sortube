@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Sortube",
-  "version": "0.1.0",
-  "description": "Оставляет на главной YouTube ролики в заданном диапазоне длительности и долистывает ленту, пока не заполнится экран.",
+  "name": "__MSG_extName__",
+  "version": "0.2.0",
+  "default_locale": "en",
+  "description": "__MSG_extDescription__",
   "permissions": ["storage"],
   "action": {
-    "default_title": "Sortube",
+    "default_title": "__MSG_extName__",
     "default_popup": "popup.html",
     "default_icon": "icons/icon128.png"
   },
@@ -15,7 +16,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["duration.js", "content.js"],
+      "js": ["i18n.js", "duration.js", "content.js"],
       "css": ["content.css"],
       "run_at": "document_idle"
     }
